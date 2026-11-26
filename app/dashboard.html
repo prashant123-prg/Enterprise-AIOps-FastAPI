@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise AIOps Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--line:#26364e;--text:#e8eef8;--muted:#94a6bf;--blue:#60a5fa;--cyan:#22d3ee;--green:#34d399;--orange:#fbbf24;--red:#fb7185}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif}
+    .layout{display:flex;min-height:100vh}.sidebar{width:235px;background:#0e192a;border-right:1px solid var(--line);padding:25px 18px;flex-shrink:0}
+    .brand{font-size:19px;font-weight:800;letter-spacing:.3px;margin:5px 8px 4px}.brand span{color:var(--cyan)}.subbrand{color:var(--muted);font-size:11px;margin:0 8px 35px}
+    .navlabel{color:#71839e;font-size:10px;font-weight:700;letter-spacing:1.5px;margin:22px 10px 10px}.nav a{display:block;text-decoration:none;color:#aebdd1;padding:11px 12px;border-radius:9px;font-size:13px;margin:4px 0}.nav a.active,.nav a:hover{background:#1b2c45;color:#fff}
+    .main{padding:28px 32px;width:calc(100% - 235px);max-width:1600px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:25px}
+    h1{font-size:25px;margin:0 0 6px}.muted{color:var(--muted);font-size:12px}.status{display:flex;align-items:center;gap:8px;color:#a7f3d0;font-size:12px;background:#12352f;padding:9px 12px;border-radius:20px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}button{border:1px solid #355071;border-radius:8px;background:#1b3554;color:white;padding:10px 14px;cursor:pointer;font-weight:600;font-size:12px}button.primary{background:#2563eb;border-color:#2563eb}button:disabled{opacity:.55;cursor:wait}
+    .message{min-height:18px;color:var(--muted);font-size:12px;margin:-8px 0 13px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0}.metric-label{font-size:12px;color:var(--muted);margin-bottom:13px}.metric{font-size:27px;font-weight:750;letter-spacing:-.5px}.metric-note{font-size:11px;color:#7890ad;margin-top:8px}.accent{color:var(--cyan)}
+    .charts{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:16px}.chart-card{height:300px}.chart-title{font-weight:700;font-size:14px;margin-bottom:4px}.chart-sub{font-size:11px;color:var(--muted);margin-bottom:15px}.chart-wrap{height:215px;position:relative}
+    .bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px}.list{margin-top:14px}.listrow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #223148;font-size:12px}.listrow:last-child{border:0}.pill{padding:4px 8px;border-radius:20px;font-size:10px;background:#3b2630;color:#fda4af}.pill.low{background:#17372e;color:#6ee7b7}.empty{color:var(--muted);font-size:12px;padding:15px 0}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}.chart-card{height:285px}.bottom{grid-template-columns:1fr}}
+    @media(max-width:680px){.sidebar{display:none}.main{width:100%;padding:20px 14px}.top{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{font-size:22px}}
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">◈ AIOPS<span>.</span></div><div class="subbrand">ENTERPRISE MONITORING</div>
+    <div class="navlabel">WORKSPACE</div>
+    <nav class="nav"><a class="active" href="/">▦ &nbsp; Overview</a><a href="#resources">◉ &nbsp; Resource Monitoring</a><a href="#incidents">⚑ &nbsp; Incidents & Alerts</a><a href="/docs" target="_blank">⌘ &nbsp; API Documentation ↗</a></nav>
+    <div class="navlabel">SYSTEM</div><nav class="nav"><a href="#" onclick="loadDashboard();return false">↻ &nbsp; Refresh Dashboard</a></nav>
+  </aside>
+  <main class="main">
+    <header class="top"><div><h1>Operations Overview</h1><div class="muted">Enterprise infrastructure health and incident intelligence</div></div><div class="status"><span class="dot"></span> API Connected</div></header>
+    <div class="actions"><button class="primary" onclick="runAction('/data/clean','Cleaning dataset...')">Clean Dataset</button><button onclick="runAction('/models/train','Training machine learning models...')">Train ML Models</button><button onclick="loadDashboard()">↻ Refresh</button></div>
+    <div class="message" id="message">Loading telemetry summary...</div>
+    <section class="grid">
+      <div class="card"><div class="metric-label">Telemetry Records</div><div class="metric" id="records">—</div><div class="metric-note">Cleaned observations</div></div>
+      <div class="card"><div class="metric-label">Monitored Servers</div><div class="metric" id="servers">—</div><div class="metric-note">Unique server identifiers</div></div>
+      <div class="card"><div class="metric-label">Detected Anomalies</div><div class="metric accent" id="anomalies">—</div><div class="metric-note">Rows marked as anomalous</div></div>
+      <div class="card"><div class="metric-label">Missing Data Cells</div><div class="metric" id="missing">—</div><div class="metric-note">Remaining null values</div></div>
+    </section>
+    <section class="grid" id="resources">
+      <div class="card"><div class="metric-label">Average CPU Usage</div><div class="metric" id="cpu">—</div><div class="metric-note">Across available telemetry</div></div>
+      <div class="card"><div class="metric-label">Average Memory Usage</div><div class="metric" id="memory">—</div><div class="metric-note">Across available telemetry</div></div>
+      <div class="card"><div class="metric-label">Average Network Throughput</div><div class="metric" id="network">—</div><div class="metric-note">Mbps, where available</div></div>
+      <div class="card"><div class="metric-label">Dataset Columns</div><div class="metric" id="columns">—</div><div class="metric-note">Available telemetry fields</div></div>
+    </section>
+    <section class="charts">
+      <div class="card chart-card"><div class="chart-title">Incident Distribution</div><div class="chart-sub">Counts by incident category in the cleaned dataset</div><div class="chart-wrap"><canvas id="incidentChart"></canvas></div></div>
+      <div class="card chart-card"><div class="chart-title">Severity Overview</div><div class="chart-sub">Distribution of recorded incident severity</div><div class="chart-wrap"><canvas id="severityChart"></canvas></div></div>
+    </section>
+    <section class="bottom" id="incidents">
+      <div class="card"><div class="chart-title">Incident Categories</div><div class="chart-sub">Highest-volume categories</div><div id="incidentList" class="list"><div class="empty">Waiting for data...</div></div></div>
+      <div class="card"><div class="chart-title">Dataset Information</div><div class="chart-sub">Telemetry collection window</div><div class="list"><div class="listrow"><span>Start (UTC)</span><strong id="start">—</strong></div><div class="listrow"><span>End (UTC)</span><strong id="end">—</strong></div><div class="listrow"><span>Data source</span><strong>Telemetry CSV</strong></div><div class="listrow"><span>API status</span><span class="pill low">Connected</span></div></div></div>
+    </section>
+  </main>
+</div>
+<script>
+let incidentChart, severityChart;
+const fmt = n => n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString();
+function makeChart(id, type, labels, values, existing) {
+  if (existing) existing.destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  return new Chart(ctx, {type, data:{labels,datasets:[{data:values,backgroundColor:['#60a5fa','#22d3ee','#34d399','#fbbf24','#fb7185','#a78bfa','#38bdf8','#f97316','#4ade80'],borderColor:'#17243a',borderWidth:2,borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:type==='doughnut',position:'bottom',labels:{color:'#aebdd1',boxWidth:10,font:{size:10}}}},scales:type==='bar'?{x:{ticks:{color:'#94a6bf',maxRotation:35,minRotation:0},grid:{display:false}},y:{ticks:{color:'#94a6bf'},grid:{color:'#26364e'}}}:{}}});
+}
+async function loadDashboard(){
+  const msg=document.getElementById('message'); msg.textContent='Refreshing dashboard...';
+  try{
+    const response=await fetch('/data/summary');
+    if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.detail||'Could not load dataset summary. Run Clean Dataset first.');}
+    const d=await response.json();
+    document.getElementById('records').textContent=fmt(d.rows);
+    document.getElementById('servers').textContent=fmt(d.servers);
+    document.getElementById('anomalies').textContent=fmt(d.anomalies);
+    document.getElementById('missing').textContent=fmt(d.missing_cells);
+    document.getElementById('columns').textContent=fmt(d.columns);
+    document.getElementById('cpu').textContent=d.avg_cpu==null?'—':d.avg_cpu+'%';
+    document.getElementById('memory').textContent=d.avg_memory==null?'—':d.avg_memory+'%';
+    document.getElementById('network').textContent=d.avg_network==null?'—':d.avg_network+' Mbps';
+    document.getElementById('start').textContent=(d.time_start_utc||'—').replace('T',' ').slice(0,19);
+    document.getElementById('end').textContent=(d.time_end_utc||'—').replace('T',' ').slice(0,19);
+    const incidents=d.incident_type_counts||{}, severities=d.severity_counts||{};
+    const top=Object.entries(incidents).sort((a,b)=>b[1]-a[1]).slice(0,9);
+    incidentChart=makeChart('incidentChart','bar',top.map(x=>x[0]),top.map(x=>x[1]),incidentChart);
+    const sev=Object.entries(severities);
+    severityChart=makeChart('severityChart','doughnut',sev.map(x=>x[0]),sev.map(x=>x[1]),severityChart);
+    document.getElementById('incidentList').innerHTML=top.length?top.map(([name,count])=>`<div class="listrow"><span>${name.replaceAll('_',' ')}</span><strong>${fmt(count)}</strong></div>`).join(''):'<div class="empty">No incident categories found.</div>';
+    msg.textContent='Dashboard updated successfully.';
+  }catch(e){msg.textContent='Dashboard data unavailable: '+e.message+' Use Clean Dataset after placing the CSV in the data folder.';}
+}
+async function runAction(path, label){
+  const msg=document.getElementById('message'); msg.textContent=label;
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch(path,{method:'POST'}); const data=await r.json();
+    if(!r.ok) throw new Error(data.detail||'Action failed');
+    msg.textContent=(data.message||'Action completed')+' Refreshing dashboard...';
+    await loadDashboard();
+  }catch(e){msg.textContent='Error: '+e.message;}
+  finally{document.querySelectorAll('button').forEach(b=>b.disabled=false);}
+}
+loadDashboard();
+</script>
+</body>
+</html>

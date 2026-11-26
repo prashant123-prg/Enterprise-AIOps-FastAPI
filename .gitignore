@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.env
+*.pyc
+data/cleaned_dataset.csv
+models/*.joblib
+reports/*.json
